@@ -38,10 +38,10 @@ class AdditiveAttention(tf.keras.layers.Layer):
     """
 
     def __init__(self, hidden_dim: int, **kwargs):
+        """TODO: Implement this function"""
         super(AdditiveAttention, self).__init__(**kwargs)
-
-        self.query_weight = Dense(hidden_dim, name="convert_query")
-        self.key_weight = Dense(hidden_dim, name="convert_key")
+        self.query_weight = Dense(hidden_dim, name="query_weight")
+        self.key_weight = Dense(hidden_dim, name="key_weight")
 
     def call(self, query: tf.Tensor, key: tf.Tensor, value: tf.Tensor, attention_mask: tf.Tensor, training=None):
         # [BatchSize, 1, HiddenDim]
