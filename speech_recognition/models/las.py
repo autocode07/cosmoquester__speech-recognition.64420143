@@ -139,6 +139,34 @@ class Listener(tf.keras.layers.Layer):
         audio: `[BatchSize, ReducedTimeStep, HiddenDim]`
     """
 
+    def call(self, audio: tf.Tensor, training: Optional[bool] = None) -> List[tf.Tensor]:
+        # [BatchSize, ReducedTimeStep]
+        mask = self._audio_mask(audio)
+        batch_size = tf.shape(audio)[0]
+
+        # [BatchSize, ReducedTimeStep, ReducedFrequencyDim, 32]
+        audio = self.dropout(self.conv1(audio))
+        audio = self.dropout(self.conv2(audio))
+        sequence_length = -1 if audio.shape[1] is None else audio.shape[1]
+        audio = tf.reshape(audio, [batch_size, sequence_length, audio.shape[2] * audio.shape[3]])
+
+        # Encode
+        # audio: [BatchSize, ReducedTimeStep, HiddenDim]
+        states = None
+        for encoder_layer, projection, batch_norm in zip(self.encoder_layers, self.projection, self.batch_norm):
+            audio, *states = encoder_layer(audio, mask, states)
+            audio = tf.nn.relu(batch_norm(projection(audio)))
+
+        # Concat states of two directions
+        if len(states) == 2:
+            states = [self.hidden_states_proj(tf.concat(states, axis=-1))]
+        elif len(states) == 4:
+            states = [
+                self.hidden_states_proj(tf.concat(states[::2], axis=-1)),
+                self.cell_states_proj(tf.concat(states[1::2], axis=-1)),
+            ]
+        return [audio, mask] + states
+
     def __init__(
         self,
         rnn_type: str,
@@ -167,34 +195,6 @@ class Listener(tf.keras.layers.Layer):
             self.cell_states_proj = Dense(decoder_hidden_dim, name="cell_state_proj")
 
         self.dropout = Dropout(dropout, name="dropout")
-
-    def call(self, audio: tf.Tensor, training: Optional[bool] = None) -> List[tf.Tensor]:
-        # [BatchSize, ReducedTimeStep]
-        mask = self._audio_mask(audio)
-        batch_size = tf.shape(audio)[0]
-
-        # [BatchSize, ReducedTimeStep, ReducedFrequencyDim, 32]
-        audio = self.dropout(self.conv1(audio))
-        audio = self.dropout(self.conv2(audio))
-        sequence_length = -1 if audio.shape[1] is None else audio.shape[1]
-        audio = tf.reshape(audio, [batch_size, sequence_length, audio.shape[2] * audio.shape[3]])
-
-        # Encode
-        # audio: [BatchSize, ReducedTimeStep, HiddenDim]
-        states = None
-        for encoder_layer, projection, batch_norm in zip(self.encoder_layers, self.projection, self.batch_norm):
-            audio, *states = encoder_layer(audio, mask, states)
-            audio = tf.nn.relu(batch_norm(projection(audio)))
-
-        # Concat states of two directions
-        if len(states) == 2:
-            states = [self.hidden_states_proj(tf.concat(states, axis=-1))]
-        elif len(states) == 4:
-            states = [
-                self.hidden_states_proj(tf.concat(states[::2], axis=-1)),
-                self.cell_states_proj(tf.concat(states[1::2], axis=-1)),
-            ]
-        return [audio, mask] + states
 
     def _audio_mask(self, audio):
         kernel_size = self.kernel_sizes[0]
