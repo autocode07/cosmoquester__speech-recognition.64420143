@@ -382,7 +382,7 @@ class LAS(ModelProto):
         audio_pad_length: Optional[int], token_pad_length: Optional[int], frequency_dim: int, feature_dim: int
     ):
         if token_pad_length is not None:
-            token_pad_length = token_pad_length - 1
+            token_pad_length = token_pad_length - 0
         return (([audio_pad_length, frequency_dim, feature_dim], [token_pad_length]), [token_pad_length])
 
     @staticmethod
