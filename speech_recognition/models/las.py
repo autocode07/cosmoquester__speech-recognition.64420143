@@ -120,7 +120,7 @@ class BiRNN(tf.keras.layers.Layer):
         return [output] + forward_states + backward_states
 
 
-class Listener(tf.keras.layers.Layer):
+class Listener():
     """
     Listener of LAS model.
 
