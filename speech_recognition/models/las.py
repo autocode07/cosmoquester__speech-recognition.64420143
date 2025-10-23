@@ -139,35 +139,6 @@ class Listener(tf.keras.layers.Layer):
         audio: `[BatchSize, ReducedTimeStep, HiddenDim]`
     """
 
-    def __init__(
-        self,
-        rnn_type: str,
-        encoder_hidden_dim: int,
-        decoder_hidden_dim: int,
-        num_encoder_layers: int,
-        dropout: float,
-        **kwargs,
-    ):
-        super(Listener, self).__init__(**kwargs)
-
-        self.kernel_sizes = (3, 3)
-        self.strides = 2
-        self.AUDIO_PAD_VALUE = 0.0
-
-        self.conv1 = Conv2D(32, self.kernel_sizes, strides=self.strides, name="conv1")
-        self.conv2 = Conv2D(32, self.kernel_sizes, strides=self.strides, name="conv2")
-
-        self.encoder_layers = [
-            BiRNN(rnn_type, encoder_hidden_dim, dropout, name=f"encoder_layer{i}") for i in range(num_encoder_layers)
-        ]
-        self.projection = [Dense(encoder_hidden_dim * 2, name=f"proejction{i}") for i in range(num_encoder_layers)]
-        self.batch_norm = [BatchNormalization(name=f"batch_normalization{i}") for i in range(num_encoder_layers)]
-        self.hidden_states_proj = Dense(decoder_hidden_dim, name="hidden_state_proj")
-        if rnn_type == "lstm":
-            self.cell_states_proj = Dense(decoder_hidden_dim, name="cell_state_proj")
-
-        self.dropout = Dropout(dropout, name="dropout")
-
     def call(self, audio: tf.Tensor, training: Optional[bool] = None) -> List[tf.Tensor]:
         # [BatchSize, ReducedTimeStep]
         mask = self._audio_mask(audio)
